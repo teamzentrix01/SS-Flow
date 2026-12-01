@@ -13,7 +13,7 @@ import {
   type ReportCandidate,
 } from "@/components/employee-reporting-hierarchy";
 import { FormFeedback } from "@/components/form-feedback";
-import { Button, Field, controlClass } from "@/components/ui";
+import { Button, Field, controlClass, emailInputProps, emailValidation } from "@/components/ui";
 import { usePost } from "@/components/use-post";
 import { useConfirmModal } from "@/components/confirmation-modal";
 
@@ -171,6 +171,9 @@ export function EditEmployeeForm({
       </Field>
       {hasLogin ? (
         <>
+          <Field label="Login email">
+            <input className={controlClass} {...emailInputProps} placeholder="Blank keeps the current login" {...form.register("email", emailValidation)} />
+          </Field>
           <Field label="New password">
             <div className="flex gap-2">
               <input
