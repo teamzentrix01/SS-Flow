@@ -5,10 +5,14 @@ export {
   Button,
   Field,
   controlClass,
+  controlClassWithError,
   emailInputProps,
   emailValidation,
   mobileInputProps,
   mobileValidation,
+  requiredMobileValidation,
+  requiredMsg,
+  requiredRule,
 } from "@/components/form-controls";
 
 export function PageHeader({

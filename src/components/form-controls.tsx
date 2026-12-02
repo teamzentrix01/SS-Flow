@@ -68,17 +68,32 @@ export function Button({
   );
 }
 
+/** User-facing copy for empty required fields, e.g. "Please fill the contact person." */
+export function requiredMsg(label: string) {
+  const normalized = label.trim().replace(/\s+/g, " ");
+  if (!normalized) return "This field is required.";
+  return `Please fill the ${normalized.charAt(0).toLowerCase()}${normalized.slice(1)}.`;
+}
+
+/** react-hook-form `register` options for a required text/select field. */
+export function requiredRule(label: string) {
+  return { required: requiredMsg(label) } as const;
+}
+
 export function Field({
   label,
   children,
   required = false,
   detail,
+  error,
   className = "",
 }: {
   label: string;
   children: React.ReactNode;
   required?: boolean;
   detail?: string;
+  /** Inline validation message shown under the control. */
+  error?: string;
   className?: string;
 }) {
   return (
@@ -89,12 +104,23 @@ export function Field({
         {detail ? <span className="ml-1 text-xs font-normal text-muted">({detail})</span> : null}
       </span>
       {children}
+      {error ? (
+        <p className="mt-1 text-xs font-medium text-danger" role="alert">
+          {error}
+        </p>
+      ) : null}
     </label>
   );
 }
 
 export const controlClass =
   "h-11 w-full rounded-[10px] border border-border bg-card px-3 text-foreground outline-none transition focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25";
+
+/** Append when a field has a validation error. */
+export function controlClassWithError(hasError?: boolean) {
+  if (!hasError) return controlClass;
+  return `${controlClass} border-danger focus-visible:border-danger focus-visible:ring-danger/25`;
+}
 
 const MOBILE_NUMBER_PATTERN = /^[6-9]\d{9}$/;
 
@@ -117,6 +143,18 @@ export const mobileValidation = {
   validate: (value: string) =>
     !value || MOBILE_NUMBER_PATTERN.test(value) || "Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.",
 };
+
+/** Required mobile: empty → required message; invalid → format message. */
+export function requiredMobileValidation(label = "mobile number") {
+  return {
+    required: requiredMsg(label),
+    validate: (value: string) =>
+      !value?.trim()
+        ? requiredMsg(label)
+        : MOBILE_NUMBER_PATTERN.test(value.trim()) ||
+          "Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.",
+  } as const;
+}
 
 export const emailInputProps = {
   type: "email" as const,

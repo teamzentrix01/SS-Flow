@@ -4,9 +4,18 @@ import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { FormFeedback } from "@/components/form-feedback";
 import { UserAccountTypeFields, type UserFormOptions } from "@/components/user-account-fields";
-import { Button, Field, controlClass, mobileInputProps, mobileValidation } from "@/components/ui";
+import {
+  Button,
+  Field,
+  controlClass,
+  controlClassWithError,
+  mobileInputProps,
+  mobileValidation,
+  requiredRule,
+} from "@/components/ui";
 import { usePost } from "@/components/use-post";
 import { ROLE_LABELS } from "@/lib/permissions";
+import { toast } from "@/components/toast";
 
 const USER_ROLES = ["employee", "customer", "supplier"] as const;
 
@@ -42,42 +51,61 @@ export function UserEditForm({
   const form = useForm<FormValues>({ defaultValues });
   const [visible, setVisible] = useState(false);
   const roleCode = useWatch({ control: form.control, name: "roleCode" });
+  const {
+    formState: { errors },
+  } = form;
 
   return (
     <form
       className="grid gap-4 md:grid-cols-2"
-      onSubmit={form.handleSubmit((values) =>
-        post(
-          `/api/v1/users/${userId}`,
-          {
-            ...values,
-            password: values.password || undefined,
-            designationId: undefined,
-            departmentId: values.departmentId || undefined,
-            shiftId: values.shiftId || undefined,
-            newDesignation: values.newDesignation?.trim() || undefined,
-            // Never send a changed employee code when locked; server also preserves it.
-            employeeCode: employeeCodeLocked ? undefined : values.employeeCode || undefined,
-            addressLine: values.roleCode === "supplier" ? values.addressLine || undefined : undefined,
-          },
-          {
-            redirectTo: `/users/${userId}`,
-            successMessage: "User updated successfully.",
-          },
-        ),
+      noValidate
+      onSubmit={form.handleSubmit(
+        (values) =>
+          post(
+            `/api/v1/users/${userId}`,
+            {
+              ...values,
+              password: values.password || undefined,
+              designationId: undefined,
+              departmentId: values.departmentId || undefined,
+              shiftId: values.shiftId || undefined,
+              newDesignation: values.newDesignation?.trim() || undefined,
+              // Never send a changed employee code when locked; server also preserves it.
+              employeeCode: employeeCodeLocked ? undefined : values.employeeCode || undefined,
+              addressLine: values.roleCode === "supplier" ? values.addressLine || undefined : undefined,
+            },
+            {
+              redirectTo: `/users/${userId}`,
+              successMessage: "User updated successfully.",
+            },
+          ),
+        () => toast.error("Please fill all required fields."),
       )}
     >
       <Field label="Email" required>
         <input className={controlClass} value={email} readOnly disabled />
       </Field>
-      <Field label="Name" required>
-        <input className={controlClass} required {...form.register("name")} />
+      <Field label="Name" required error={errors.name?.message}>
+        <input
+          className={controlClassWithError(Boolean(errors.name))}
+          aria-invalid={Boolean(errors.name)}
+          {...form.register("name", requiredRule("name"))}
+        />
       </Field>
-      <Field label="Phone">
-        <input className={controlClass} {...mobileInputProps} autoComplete="off" {...form.register("phone", mobileValidation)} />
+      <Field label="Phone" error={errors.phone?.message}>
+        <input
+          className={controlClassWithError(Boolean(errors.phone))}
+          {...mobileInputProps}
+          autoComplete="off"
+          {...form.register("phone", mobileValidation)}
+        />
       </Field>
-      <Field label="Account type" required>
-        <select className={controlClass} required {...form.register("roleCode")}>
+      <Field label="Account type" required error={errors.roleCode?.message}>
+        <select
+          className={controlClassWithError(Boolean(errors.roleCode))}
+          aria-invalid={Boolean(errors.roleCode)}
+          {...form.register("roleCode", requiredRule("account type"))}
+        >
           {USER_ROLES.map((code) => (
             <option key={code} value={code}>
               {ROLE_LABELS[code] ?? code}

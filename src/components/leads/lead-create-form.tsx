@@ -45,11 +45,17 @@ import {
   useFieldArray,
   useForm,
   useWatch,
+  type Control,
+  type FieldErrors,
   type UseFormRegister,
   type UseFormSetValue,
-  type Control,
 } from "react-hook-form";
 import { FormFeedback } from "@/components/form-feedback";
+import {
+  requiredMobileValidation,
+  requiredMsg,
+  requiredRule,
+} from "@/components/ui";
 import { usePost } from "@/components/use-post";
 import { deriveLeadOrderTypeFromBusinessCategories, LEAD_GRADE_OPTIONS } from "@/modules/leads/order-type";
 import { estimateLeadItemWeightKg } from "@/modules/leads/estimate-item-weight";
@@ -336,12 +342,14 @@ function LeadField({
   label,
   required,
   detail,
+  error,
   children,
   className = "",
 }: {
   label: string;
   required?: boolean;
   detail?: string;
+  error?: string;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -353,6 +361,11 @@ function LeadField({
         {detail ? <span className="ml-1 text-xs font-normal text-muted/80">({detail})</span> : null}
       </span>
       {children}
+      {error ? (
+        <p className="mt-1 text-xs font-medium text-danger" role="alert">
+          {error}
+        </p>
+      ) : null}
     </label>
   );
 }
@@ -547,6 +560,7 @@ function LeadItemFields({
   register,
   control,
   setValue,
+  errors,
   canRemove,
   onRemove,
   categories,
@@ -558,6 +572,7 @@ function LeadItemFields({
   register: UseFormRegister<FormValues>;
   control: Control<FormValues>;
   setValue: UseFormSetValue<FormValues>;
+  errors?: FieldErrors<FormValues>["items"];
   canRemove: boolean;
   onRemove: () => void;
   categories: { id: string; name: string; code: string }[];
@@ -569,6 +584,7 @@ function LeadItemFields({
     masters?: { grade?: { id: string; name: string }; finish?: { id: string; name: string } },
   ) => void;
 }) {
+  const itemErrors = Array.isArray(errors) ? errors[index] : undefined;
   const categoryId = useWatch({ control, name: `items.${index}.categoryId` });
   const parentProductId = useWatch({
     control,
@@ -1327,18 +1343,31 @@ function LeadItemFields({
           </p>
         ) : null}
 
-        <LeadField label="Quantity">
+        <LeadField
+          label="Quantity"
+          required
+          error={itemErrors?.quantity?.message as string | undefined}
+        >
           <input
-            className={fieldClass}
-            {...register(`items.${index}.quantity`)}
+            className={`${fieldClass}${itemErrors?.quantity ? " border-danger focus-visible:border-danger focus-visible:ring-danger/25" : ""}`}
+            {...register(`items.${index}.quantity`, {
+              ...requiredRule("quantity"),
+              validate: (value) =>
+                !value?.trim() ||
+                (Number(value) > 0 && /^\d+(\.\d{1,3})?$/.test(value.trim())) ||
+                "Enter a valid quantity greater than zero.",
+            })}
           />
         </LeadField>
-        <LeadField label="Unit">
+        <LeadField
+          label="Unit"
+          required
+          error={itemErrors?.uom?.message as string | undefined}
+        >
           <select
-            className={`${fieldClass} ${!parentProductId || !allowedUoms.length ? "bg-muted/50 cursor-not-allowed opacity-75" : ""}`}
+            className={`${fieldClass}${itemErrors?.uom ? " border-danger focus-visible:border-danger focus-visible:ring-danger/25" : ""} ${!parentProductId || !allowedUoms.length ? "bg-muted/50 cursor-not-allowed opacity-75" : ""}`}
             disabled={!parentProductId || !allowedUoms.length || uomsLoading}
-            value={uom || ""}
-            onChange={(event) => setValue(`items.${index}.uom`, event.target.value, { shouldDirty: true })}
+            {...register(`items.${index}.uom`, requiredRule("unit"))}
           >
             <option value="">
               {!parentProductId
@@ -1995,6 +2024,7 @@ export function LeadCreateForm({
     uoms[0]?.symbol ??
     "PCS";
   const form = useForm<FormValues>({
+    shouldFocusError: true,
     defaultValues: {
       queryDate: todayStamp(),
       queryTime: nowTime(),
@@ -2028,6 +2058,9 @@ export function LeadCreateForm({
     control: form.control,
     name: "items",
   });
+  const {
+    formState: { errors },
+  } = form;
 
   useEffect(() => {
     const draft = readLeadDraft();
@@ -2419,8 +2452,13 @@ export function LeadCreateForm({
   return (
     <form
       className="space-y-5"
-      onSubmit={form.handleSubmit((values) =>
-        void submitLead(values, values.result === "SUCCESS" ? "sales_order" : "none"),
+      noValidate
+      onSubmit={form.handleSubmit(
+        (values) =>
+          void submitLead(values, values.result === "SUCCESS" ? "sales_order" : "none"),
+        () => {
+          toast.error("Please fill all required fields.");
+        },
       )}
     >
       {!initialDraftId ? (
@@ -2519,12 +2557,19 @@ export function LeadCreateForm({
           />
         ) : null}
         <div className="mt-4 grid gap-4 md:grid-cols-3">
-          <LeadField label="Contact person" required>
+          <LeadField
+            label="Contact person"
+            required
+            error={errors.contactPerson?.message}
+          >
             <input
-              className={fieldClass}
+              className={`${fieldClass}${errors.contactPerson ? " border-danger focus-visible:border-danger focus-visible:ring-danger/25" : ""}`}
               placeholder="Full name"
-              required
-              {...form.register("contactPerson")}
+              aria-invalid={Boolean(errors.contactPerson)}
+              {...form.register("contactPerson", {
+                ...requiredRule("contact person"),
+                minLength: { value: 2, message: "Please enter at least 2 characters for the contact person." },
+              })}
             />
           </LeadField>
           <LeadField label="Designation">
@@ -2541,17 +2586,18 @@ export function LeadCreateForm({
               {...form.register("companyName")}
             />
           </LeadField>
-          <LeadField label="GSTIN">
+          <LeadField label="GSTIN" error={errors.gstin?.message}>
             <input
-              className={fieldClass}
+              className={`${fieldClass}${errors.gstin ? " border-danger focus-visible:border-danger focus-visible:ring-danger/25" : ""}`}
               placeholder="22AAAAA0000A1Z5"
               maxLength={15}
+              aria-invalid={Boolean(errors.gstin)}
               {...form.register("gstin")}
             />
           </LeadField>
-          <LeadField label="Mobile" required>
+          <LeadField label="Mobile" required error={errors.phone?.message}>
             <input
-              className={fieldClass}
+              className={`${fieldClass}${errors.phone ? " border-danger focus-visible:border-danger focus-visible:ring-danger/25" : ""}`}
               type="tel"
               inputMode="numeric"
               maxLength={10}
@@ -2561,21 +2607,23 @@ export function LeadCreateForm({
                 event.currentTarget.value = digits && !/^[6-9]/.test(digits) ? "" : digits;
               }}
               placeholder="10-digit number"
-              required
-              {...form.register("phone", {
-                validate: (value) => !value || /^[6-9]\d{9}$/.test(value) || "Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.",
-              })}
+              aria-invalid={Boolean(errors.phone)}
+              {...form.register("phone", requiredMobileValidation("mobile number"))}
             />
           </LeadField>
-          <LeadField label="Email">
+          <LeadField label="Email" error={errors.email?.message}>
             <input
-              className={fieldClass}
+              className={`${fieldClass}${errors.email ? " border-danger focus-visible:border-danger focus-visible:ring-danger/25" : ""}`}
               type="email"
               inputMode="email"
-              pattern="[^\\s@]+@[^\\s@]+"
-              placeholder="name@company.com"
+              pattern="[^\\s@]+@[^\\s@]+\\.[^\\s@]+"
+              placeholder="name@gmail.com"
+              aria-invalid={Boolean(errors.email)}
               {...form.register("email", {
-                validate: (value) => !value || /^[^\s@]+@[^\s@]+$/.test(value) || "Enter a valid email address containing @.",
+                validate: (value) =>
+                  !value ||
+                  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ||
+                  "Enter a valid email (personal or company).",
               })}
             />
           </LeadField>
@@ -2659,6 +2707,7 @@ export function LeadCreateForm({
               register={form.register}
               control={form.control}
               setValue={form.setValue}
+              errors={errors.items}
               canRemove={fields.length > 1}
               onRemove={() => remove(index)}
               categories={categories}
@@ -2704,8 +2753,22 @@ export function LeadCreateForm({
             </select>
           </LeadField>
           {result === "FAILURE" ? (
-            <LeadField label="Reason for no" required className="md:col-span-2">
-              <select className={fieldClass} {...form.register("resultReason")}>
+            <LeadField
+              label="Reason for no"
+              required
+              className="md:col-span-2"
+              error={errors.resultReason?.message}
+            >
+              <select
+                className={`${fieldClass}${errors.resultReason ? " border-danger focus-visible:border-danger focus-visible:ring-danger/25" : ""}`}
+                aria-invalid={Boolean(errors.resultReason)}
+                {...form.register("resultReason", {
+                  validate: (value) =>
+                    result !== "FAILURE" ||
+                    Boolean(value?.trim()) ||
+                    requiredMsg("reason for no"),
+                })}
+              >
                 <option value="">Select reason</option>
                 <option value="Price">Price</option>
                 <option value="Availability">Availability</option>

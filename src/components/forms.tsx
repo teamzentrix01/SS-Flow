@@ -11,7 +11,17 @@ import {
 } from "react-hook-form";
 import { AlertCallout } from "@/components/alert-callout";
 import { FormFeedback } from "@/components/form-feedback";
-import { Button, Field, controlClass, emailInputProps, emailValidation, mobileInputProps, mobileValidation } from "@/components/form-controls";
+import {
+  Button,
+  Field,
+  controlClass,
+  controlClassWithError,
+  emailInputProps,
+  emailValidation,
+  mobileInputProps,
+  mobileValidation,
+  requiredRule,
+} from "@/components/form-controls";
 import { usePost } from "@/components/use-post";
 import { toast } from "@/components/toast";
 import { useConfirmModal } from "@/components/confirmation-modal";
@@ -61,33 +71,39 @@ export function LoginForm() {
   const { post, error, success, pending } = usePost();
   const form = useForm({ defaultValues: { email: "", password: "" } });
   const [visible, setVisible] = useState(false);
+  const {
+    formState: { errors },
+  } = form;
   return (
     <form
       className="space-y-5"
+      noValidate
       onSubmit={form.handleSubmit((values) =>
         post("/api/v1/auth/login", values, { redirectTo: "/", silent: true }),
       )}
     >
-      <Field label="Email address" required>
+      <Field label="Email address" required error={errors.email?.message}>
         <div className="relative">
           <Mail className="pointer-events-none absolute top-3 left-3 size-[18px] text-muted" />
           <input
-            className={`${controlClass} pl-10`}
+            className={`${controlClassWithError(Boolean(errors.email))} pl-10`}
             autoComplete="username"
             placeholder="admin@ssflow.local"
-            {...form.register("email")}
+            aria-invalid={Boolean(errors.email)}
+            {...form.register("email", requiredRule("email address"))}
           />
         </div>
       </Field>
-      <Field label="Password" required>
+      <Field label="Password" required error={errors.password?.message}>
         <div className="relative">
           <Lock className="pointer-events-none absolute top-3 left-3 size-[18px] text-muted" />
           <input
-            className={`${controlClass} pr-11 pl-10`}
+            className={`${controlClassWithError(Boolean(errors.password))} pr-11 pl-10`}
             type={visible ? "text" : "password"}
             autoComplete="current-password"
             placeholder="Enter your password"
-            {...form.register("password")}
+            aria-invalid={Boolean(errors.password)}
+            {...form.register("password", requiredRule("password"))}
           />
           <button
             type="button"
@@ -112,24 +128,40 @@ export function SupplierForm() {
   const form = useForm({
     defaultValues: { name: "", contact: "", phone: "", email: "" },
   });
+  const {
+    formState: { errors },
+  } = form;
   return (
     <form
       className="grid gap-3 md:grid-cols-2"
+      noValidate
       onSubmit={form.handleSubmit((values) =>
         post("/api/v1/purchasing/suppliers", values, { successMessage: "Supplier saved." }),
       )}
     >
-      <Field label="Name" required>
-        <input className={controlClass} {...form.register("name")} />
+      <Field label="Name" required error={errors.name?.message}>
+        <input
+          className={controlClassWithError(Boolean(errors.name))}
+          aria-invalid={Boolean(errors.name)}
+          {...form.register("name", requiredRule("name"))}
+        />
       </Field>
       <Field label="Contact">
         <input className={controlClass} {...form.register("contact")} />
       </Field>
-      <Field label="Phone">
-        <input className={controlClass} {...mobileInputProps} {...form.register("phone", mobileValidation)} />
+      <Field label="Phone" error={errors.phone?.message}>
+        <input
+          className={controlClassWithError(Boolean(errors.phone))}
+          {...mobileInputProps}
+          {...form.register("phone", mobileValidation)}
+        />
       </Field>
-      <Field label="Email">
-        <input className={controlClass} {...emailInputProps} {...form.register("email", emailValidation)} />
+      <Field label="Email" error={errors.email?.message}>
+        <input
+          className={controlClassWithError(Boolean(errors.email))}
+          {...emailInputProps}
+          {...form.register("email", emailValidation)}
+        />
       </Field>
       <div className="md:col-span-2 space-y-3">
         <FormFeedback error={error} success={success} />

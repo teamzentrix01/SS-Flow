@@ -4,9 +4,20 @@ import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { FormFeedback } from "@/components/form-feedback";
 import { UserAccountTypeFields, type UserFormOptions } from "@/components/user-account-fields";
-import { Button, Field, controlClass, emailInputProps, emailValidation, mobileInputProps, mobileValidation } from "@/components/ui";
+import {
+  Button,
+  Field,
+  controlClass,
+  controlClassWithError,
+  emailInputProps,
+  emailValidation,
+  mobileInputProps,
+  mobileValidation,
+  requiredRule,
+} from "@/components/ui";
 import { usePost } from "@/components/use-post";
 import { ROLE_LABELS } from "@/lib/permissions";
+import { toast } from "@/components/toast";
 
 const USER_CREATE_ROLES = ["employee", "customer", "supplier"] as const;
 
@@ -47,44 +58,72 @@ export function UserCreateForm({ options }: { options: UserFormOptions }) {
     },
   });
   const roleCode = useWatch({ control: form.control, name: "roleCode" });
+  const {
+    formState: { errors },
+  } = form;
 
   return (
     <form
       className="grid gap-4 md:grid-cols-2"
-      onSubmit={form.handleSubmit((values) =>
-        post(
-          "/api/v1/users",
-          {
-            ...values,
-            designationId: undefined,
-            departmentId: values.departmentId || undefined,
-            shiftId: values.shiftId || undefined,
-            supervisorId:
-              values.roleCode === "employee" && values.supervisorId
-                ? values.supervisorId
-                : undefined,
-            newDesignation: values.newDesignation?.trim() || undefined,
-            employeeCode: values.employeeCode || undefined,
-            addressLine: values.roleCode === "supplier" ? values.addressLine || undefined : undefined,
-          },
-          {
-            redirectTo: "/users",
-            successMessage: "User created successfully.",
-          },
-        ),
+      noValidate
+      onSubmit={form.handleSubmit(
+        (values) =>
+          post(
+            "/api/v1/users",
+            {
+              ...values,
+              designationId: undefined,
+              departmentId: values.departmentId || undefined,
+              shiftId: values.shiftId || undefined,
+              supervisorId:
+                values.roleCode === "employee" && values.supervisorId
+                  ? values.supervisorId
+                  : undefined,
+              newDesignation: values.newDesignation?.trim() || undefined,
+              employeeCode: values.employeeCode || undefined,
+              addressLine: values.roleCode === "supplier" ? values.addressLine || undefined : undefined,
+            },
+            {
+              redirectTo: "/users",
+              successMessage: "User created successfully.",
+            },
+          ),
+        () => toast.error("Please fill all required fields."),
       )}
     >
-      <Field label="Name" required>
-        <input className={controlClass} required {...form.register("name")} />
+      <Field label="Name" required error={errors.name?.message}>
+        <input
+          className={controlClassWithError(Boolean(errors.name))}
+          aria-invalid={Boolean(errors.name)}
+          {...form.register("name", requiredRule("name"))}
+        />
       </Field>
-      <Field label="Email" required>
-        <input className={controlClass} {...emailInputProps} required autoComplete="off" {...form.register("email", emailValidation)} />
+      <Field label="Email" required error={errors.email?.message}>
+        <input
+          className={controlClassWithError(Boolean(errors.email))}
+          {...emailInputProps}
+          autoComplete="off"
+          aria-invalid={Boolean(errors.email)}
+          {...form.register("email", {
+            ...requiredRule("email"),
+            ...emailValidation,
+          })}
+        />
       </Field>
-      <Field label="Phone">
-        <input className={controlClass} {...mobileInputProps} autoComplete="off" {...form.register("phone", mobileValidation)} />
+      <Field label="Phone" error={errors.phone?.message}>
+        <input
+          className={controlClassWithError(Boolean(errors.phone))}
+          {...mobileInputProps}
+          autoComplete="off"
+          {...form.register("phone", mobileValidation)}
+        />
       </Field>
-      <Field label="Account type" required>
-        <select className={controlClass} required {...form.register("roleCode")}>
+      <Field label="Account type" required error={errors.roleCode?.message}>
+        <select
+          className={controlClassWithError(Boolean(errors.roleCode))}
+          aria-invalid={Boolean(errors.roleCode)}
+          {...form.register("roleCode", requiredRule("account type"))}
+        >
           {USER_CREATE_ROLES.map((code) => (
             <option key={code} value={code}>
               {ROLE_LABELS[code] ?? code}
@@ -93,14 +132,19 @@ export function UserCreateForm({ options }: { options: UserFormOptions }) {
         </select>
       </Field>
       {roleCode === "employee" && (
-        <Field label="Password" required>
+        <Field label="Password" required error={errors.password?.message}>
           <div className="flex gap-2">
             <input
-              className={controlClass}
+              className={controlClassWithError(Boolean(errors.password))}
               type={visible ? "text" : "password"}
-              required
               autoComplete="new-password"
-              {...form.register("password")}
+              aria-invalid={Boolean(errors.password)}
+              {...form.register("password", {
+                validate: (value) =>
+                  roleCode !== "employee" ||
+                  (Boolean(value) && value!.length >= 8) ||
+                  "Please fill the password (min 8 characters).",
+              })}
             />
             <button type="button" className="cursor-pointer btn-ghost shrink-0" onClick={() => setVisible((v) => !v)}>
               {visible ? "Hide" : "Show"}

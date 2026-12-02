@@ -13,7 +13,13 @@ import {
   type ReportCandidate,
 } from "@/components/employee-reporting-hierarchy";
 import { FormFeedback } from "@/components/form-feedback";
-import { Button, Field, controlClass, emailInputProps, emailValidation } from "@/components/ui";
+import {
+  Button,
+  Field,
+  controlClass,
+  controlClassWithError,
+  requiredRule,
+} from "@/components/ui";
 import { usePost } from "@/components/use-post";
 import { useConfirmModal } from "@/components/confirmation-modal";
 
@@ -92,10 +98,14 @@ export function EditEmployeeForm({
   const form = useForm({
     defaultValues: { ...employee, password: "" },
   });
+  const {
+    formState: { errors },
+  } = form;
   const hasLogin = employee.roleIds.length > 0 || Boolean(employee.email);
   return (
     <form
       className="grid gap-3 md:grid-cols-2"
+      noValidate
       onSubmit={form.handleSubmit((values) =>
         post(
           `/api/v1/employees/${employee.id}`,
@@ -120,19 +130,29 @@ export function EditEmployeeForm({
         ),
       )}
     >
-      <Field label="Name" required>
-        <input className={controlClass} required {...form.register("name", { required: true })} />
+      <Field label="Name" required error={errors.name?.message}>
+        <input
+          className={controlClassWithError(Boolean(errors.name))}
+          aria-invalid={Boolean(errors.name)}
+          {...form.register("name", requiredRule("name"))}
+        />
       </Field>
       <Field label="Employee ID">
         <input className={controlClass} value={employee.code} readOnly disabled />
       </Field>
-      <Field label="Email" required>
+      <Field label="Email" required error={errors.email?.message}>
         <input
-          className={controlClass}
-          required
+          className={controlClassWithError(Boolean(errors.email))}
           type="email"
           autoComplete="email"
-          {...form.register("email", { required: true })}
+          aria-invalid={Boolean(errors.email)}
+          {...form.register("email", {
+            ...requiredRule("email"),
+            validate: (value) =>
+              !value?.trim() ||
+              /^[^\s@]+@[^\s@]+$/.test(value.trim()) ||
+              "Enter a valid email address containing @.",
+          })}
         />
       </Field>
       <Field label="Phone number">

@@ -830,9 +830,13 @@ export const leadItemSchema = z.object({
 export const leadCreateSchema = z.object({
   queryDate: z.string().optional(),
   queryTime: z.string().optional(),
-  contactPerson: z.string().min(2).max(120).optional(),
+  contactPerson: z
+    .string()
+    .min(2, "Please fill the contact person.")
+    .max(120)
+    .optional(),
   contactDesignation: z.string().max(120).optional(),
-  customerName: z.string().min(2).max(120),
+  customerName: z.string().min(2, "Please fill the customer name.").max(120),
   email: optionalEmail,
   phone: mobileNumber,
   address: z.string().max(500).optional(),
