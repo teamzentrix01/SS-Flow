@@ -23,6 +23,9 @@ const nextConfig: NextConfig = {
   partialPrefetching: false,
   reactCompiler: true,
   serverExternalPackages: ["@prisma/client", "@node-rs/argon2", "nodemailer"],
+  experimental: {
+    agentUpgrade: "security",
+  },
   turbopack: {
     rules: {
       "*.css": {
