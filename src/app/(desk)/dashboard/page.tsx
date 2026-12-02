@@ -1,6 +1,4 @@
-import Link from "next/link";
 import {
-  ArrowRight,
   Clock,
   Cog,
   ClipboardList,
@@ -42,18 +40,6 @@ export default async function DashboardPage() {
     month: "long",
   }).format(new Date());
   const shiftLabel = shifts.map((shift) => `${shift.name} ${shift.startTime}–${shift.endTime}`).join(" · ") || "No shift configured";
-  const actions = [
-    session.permissions.has("job.approve") && data.pendingApprovals > 0
-      ? { href: "/job-approvals", label: `Step approvals (${data.pendingApprovals})`, primary: true }
-      : null,
-    session.permissions.has("job.assign") ? { href: "/jobs", label: "Job board", primary: !session.permissions.has("job.approve") || data.pendingApprovals === 0 } : null,
-    session.permissions.has("job.approve") && data.pendingApprovals === 0
-      ? { href: "/job-approvals", label: "Step approvals", primary: false }
-      : null,
-    session.permissions.has("production.manage") ? { href: "/production", label: "Production", primary: false } : null,
-    session.permissions.has("purchase.manage") ? { href: "/purchase-orders", label: "Purchase orders", primary: false } : null,
-    session.permissions.has("inventory.view") ? { href: "/inventory", label: "Stock", primary: false } : null,
-  ].filter((item) => item !== null);
 
   const output = kgParts(kg(data.output));
   const available = kgParts(kg(data.available));
@@ -170,18 +156,10 @@ export default async function DashboardPage() {
     },
   ] as const;
 
-  const workflowSteps = [
-    { num: 1, label: "Buy", detail: "Create and approve a purchase order", href: "/purchase-orders", permission: "purchase.manage", color: "#3b82f6" },
-    { num: 2, label: "Receive", detail: "Receive material into QC hold", href: "/purchase-orders", permission: "purchase.manage", color: "#f59e0b" },
-    { num: 3, label: "Inspect", detail: "Release incoming material", href: "/quality", permission: "qc.decide", color: "#8b5cf6" },
-    { num: 4, label: "Produce", detail: "Release orders and assign jobs", href: "/production", permission: "production.manage", color: "#06b6d4" },
-    { num: 5, label: "Dispatch", detail: "Ship final quality-passed stock", href: "/dispatch", permission: "dispatch.manage", color: "#16a34a" },
-  ].filter((step) => session.permissions.has(step.permission));
-
   return (
     <div className="mx-auto max-w-[1280px]">
       {/* ── Header ── */}
-      <section className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <section>
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#16a34a]">{dateLabel}</p>
           <h1 className="mt-1.5 text-[34px] font-bold tracking-[-0.02em] text-[var(--ink)]">Operations overview</h1>
@@ -192,17 +170,6 @@ export default async function DashboardPage() {
             <Clock className="size-3.5 shrink-0" strokeWidth={1.75} />
             SS Metals · {shiftLabel}
           </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {actions.map((action) => (
-            <Link
-              key={action.href}
-              href={action.href}
-              className={action.primary ? "btn-dashboard-primary" : "btn-dashboard-secondary"}
-            >
-              {action.label}
-            </Link>
-          ))}
         </div>
       </section>
 
@@ -241,42 +208,6 @@ export default async function DashboardPage() {
           ))}
         </div>
       </section>
-
-      {/* ── Your workflow ── */}
-      {workflowSteps.length ? (
-        <section className="mt-8 space-y-3">
-          <div>
-            <h2 className="text-[13px] font-semibold text-[var(--ink)]">Your workflow</h2>
-            <p className="text-[13px] text-[var(--ink-muted)]">Open the next desk task from here.</p>
-          </div>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-            {workflowSteps.map((step) => (
-              <Link
-                key={step.label}
-                href={step.href}
-                className="group flex flex-col gap-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm transition hover:border-[var(--ink-muted)] hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
-              >
-                {/* Numbered circle */}
-                <span
-                  className="inline-flex size-7 items-center justify-center rounded-full border-2 text-[12px] font-bold"
-                  style={{ borderColor: step.color, color: step.color }}
-                >
-                  {step.num}
-                </span>
-                <div className="flex-1">
-                  <p className="text-[14px] font-semibold text-[var(--ink)]">{step.label}</p>
-                  <p className="mt-0.5 text-[11.5px] text-[var(--ink-muted)]">{step.detail}</p>
-                </div>
-                <ArrowRight
-                  className="size-4 self-end transition-transform group-hover:translate-x-0.5"
-                  style={{ color: step.color }}
-                  strokeWidth={2}
-                />
-              </Link>
-            ))}
-          </div>
-        </section>
-      ) : null}
     </div>
   );
 }
