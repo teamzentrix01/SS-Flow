@@ -18,6 +18,8 @@ import {
   Field,
   controlClass,
   controlClassWithError,
+  emailInputProps,
+  emailValidation,
   requiredRule,
 } from "@/components/ui";
 import { usePost } from "@/components/use-post";
